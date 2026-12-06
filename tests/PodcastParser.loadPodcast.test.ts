@@ -147,6 +147,66 @@ describe("loadPodcast", () => {
   });
 });
 
+describe("loadPodcast podcast name", () => {
+  it.each([
+    {
+      host: "spotify",
+      url: "https://open.spotify.com/episode/1",
+      html: '<meta property="og:description" content="The Daily · Episode">',
+    },
+    {
+      host: "pocket casts",
+      url: "https://pca.st/episode/1",
+      html: '<a data-testid="podcast-title">The Daily</a>',
+    },
+    {
+      host: "castro",
+      url: "https://castro.fm/episode/1",
+      html: '<a class="episode-podcast-link">\n  The Daily\n</a>',
+    },
+    {
+      host: "youtube",
+      url: "https://www.youtube.com/watch?v=1",
+      html: '<span itemprop="author"><link itemprop="name" content="The Daily"></span>',
+    },
+    {
+      host: "apple",
+      url: "https://podcasts.apple.com/us/podcast/x/id1?i=2",
+      html:
+        '<script type="application/ld+json">' +
+        '{"@type":"PodcastEpisode","partOfSeries":{"name":"The Daily"}}' +
+        "</script>",
+    },
+  ])("reads the podcast name of a $host page", async ({ url, html }) => {
+    const parser = new PodcastParser(TEMPLATE);
+
+    const podcast = await parser.loadPodcast(parseHTML(html), url);
+
+    expect(podcast.podcastName).toBe("The Daily");
+  });
+
+  it.each([
+    ["a page without podcast name", ogTags("property")],
+    [
+      "a page with invalid JSON-LD",
+      '<script type="application/ld+json">{invalid</script>',
+    ],
+    [
+      "a spotify description without separator",
+      '<meta property="og:description" content="Desc">',
+    ],
+  ])("leaves the podcast name empty for %s", async (_case, html) => {
+    const parser = new PodcastParser(TEMPLATE);
+
+    const podcast = await parser.loadPodcast(
+      parseHTML(html),
+      "https://open.spotify.com/episode/1",
+    );
+
+    expect(podcast.podcastName).toBe("");
+  });
+});
+
 describe("getPodcastNote", () => {
   it("fills the template with the loaded page", async () => {
     // given
@@ -175,7 +235,7 @@ describe("getPodcastNote", () => {
     const note = await parser.getPodcastNote("https://overcast.fm/+abc");
 
     // then
-    expect(note).toEqual({ title: "", content: "" });
+    expect(note).toEqual({ title: "", podcastName: "", content: "" });
   });
 });
 

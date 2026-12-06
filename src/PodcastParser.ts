@@ -31,6 +31,7 @@ export class PodcastParser {
 
   sanitizePodcast(podcast: Podcast) {
     podcast.title = this.sanitizeString(podcast.title);
+    podcast.podcastName = this.sanitizeString(podcast.podcastName);
     podcast.desc = this.sanitizeString(podcast.desc);
     podcast.showNotes = this.sanitizeString(podcast.showNotes);
     return podcast;
@@ -40,6 +41,7 @@ export class PodcastParser {
     podcast = this.sanitizePodcast(podcast);
     let content = this.template
       .replace(/{{Title}}/g, podcast.title)
+      .replace(/{{PodcastName}}/g, podcast.podcastName)
       .replace(/{{ImageURL}}/g, podcast.imageLink)
       .replace(/{{Description}}/g, podcast.desc)
       .replace(/{{Date}}/g, podcast.date)
@@ -47,7 +49,11 @@ export class PodcastParser {
       .replace(/{{PodcastURL}}/g, podcast.url)
       .replace(/{{ShowNotes}}/g, podcast.showNotes)
       .replace(/{{EpisodeDate}}/g, podcast.episodeDate);
-    return { title: podcast.title, content: content };
+    return {
+      title: podcast.title,
+      podcastName: podcast.podcastName,
+      content: content,
+    };
   }
 
   metaOG(root: Document, attribute: string, og: string) {
@@ -58,6 +64,25 @@ export class PodcastParser {
       let title = titleTag.getAttribute("content");
       if (title) {
         return title;
+      }
+    }
+    return "";
+  }
+
+  getSeriesName(root: Document) {
+    // schema.org PodcastEpisode data, used by several hosts
+    for (let script of Array.from(
+      root.querySelectorAll('script[type="application/ld+json"]'),
+    )) {
+      try {
+        let name = JSON.parse(script.textContent ?? "")?.partOfSeries?.name;
+        if (typeof name == "string") {
+          return name;
+        }
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) {
+          throw error;
+        }
       }
     }
     return "";
@@ -84,6 +109,13 @@ export class PodcastParser {
       podcast.title = this.metaOG(root, "name", "title");
       podcast.desc = this.metaOG(root, "name", "description");
       podcast.imageLink = this.metaOG(root, "name", "image");
+    } else if (url.includes(HOSTS.spotify)) {
+      podcast.title = this.metaOG(root, "property", "title");
+      podcast.desc = this.metaOG(root, "property", "description");
+      podcast.imageLink = this.metaOG(root, "property", "image");
+      // The description is "<podcast name> · Episode"
+      let parts = podcast.desc.split(" · ");
+      podcast.podcastName = parts.length > 1 ? parts[0] : "";
     } else if (url.includes(HOSTS.youtube)) {
       podcast.title =
         root.querySelector("title")?.innerHTML || "Title not found";
@@ -93,8 +125,16 @@ export class PodcastParser {
           ?.getAttribute("content") || "";
       //desc = root.querySelector(".ytd-video-secondary-info-renderer").innerHTML;
       podcast.imageLink = this.metaOG(root, "property", "image");
+      podcast.podcastName =
+        root
+          .querySelector('[itemprop="author"] link[itemprop="name"]')
+          ?.getAttribute("content") || "";
     } else if (url.includes(HOSTS.pocketcasts)) {
       podcast.title = this.metaOG(root, "property", "title");
+      podcast.podcastName =
+        root
+          .querySelector('[data-testid="podcast-title"]')
+          ?.textContent?.trim() || "";
       let script = root.querySelector("body > script");
       if (script) {
         let scriptHtml = script.innerHTML;
@@ -119,6 +159,8 @@ export class PodcastParser {
       podcast.imageLink = this.metaOG(root, "property", "image");
     } else if (url.includes(HOSTS.castro)) {
       podcast.title = this.metaOG(root, "property", "title");
+      podcast.podcastName =
+        root.querySelector(".episode-podcast-link")?.textContent?.trim() || "";
       podcast.desc = this.metaOG(root, "property", "description");
       podcast.imageLink = this.metaOG(root, "property", "image");
       podcast.showNotes = htmlToMarkdown(
@@ -132,6 +174,10 @@ export class PodcastParser {
       podcast.title = this.metaOG(root, "property", "title");
       podcast.desc = this.metaOG(root, "property", "description");
       podcast.imageLink = this.metaOG(root, "property", "image");
+    }
+
+    if (!podcast.podcastName) {
+      podcast.podcastName = this.getSeriesName(root);
     }
 
     // Obsidian mobile can only transclude images with https urls
@@ -150,7 +196,7 @@ export class PodcastParser {
       let podcastNote = this.applyTemplate(podcast);
       return podcastNote;
     } else {
-      return { title: "", content: "" };
+      return { title: "", podcastName: "", content: "" };
     }
   }
 

@@ -28,6 +28,7 @@ describe("PodcastParser", () => {
     it("replaces all placeholders", () => {
       const podcast = {
         title: "My Podcast",
+        podcastName: "My Show",
         desc: "A great show",
         url: "https://example.com",
         showNotes: "Episode notes",
@@ -47,9 +48,32 @@ describe("PodcastParser", () => {
       expect(note.content).toContain("https://example.com/image.png");
     });
 
+    it("replaces the podcast name", () => {
+      // given
+      const parser = new PodcastParser("{{PodcastName}}: {{Title}}");
+      const podcast = {
+        title: "Episode",
+        podcastName: "Show: Name",
+        desc: "",
+        url: "",
+        showNotes: "",
+        episodeDate: "",
+        imageLink: "",
+        date: "",
+      };
+
+      // when
+      const note = parser.applyTemplate(podcast);
+
+      // then
+      expect(note.content).toBe("Show  Name: Episode");
+      expect(note.podcastName).toBe("Show  Name");
+    });
+
     it("sanitizes title and description before applying", () => {
       const podcast = {
         title: "Title: Episode 1",
+        podcastName: "",
         desc: "Desc [with] special: chars",
         url: "https://example.com",
         showNotes: "",

@@ -25,6 +25,7 @@ export const HOSTS = {
 export const DEFAULT_PODCAST: Podcast = {
   date: "",
   title: "Title not found",
+  podcastName: "",
   desc: "Description not found",
   imageLink: "",
   showNotes: "",

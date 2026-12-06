@@ -18,6 +18,7 @@ export class NoteCreator {
   applyFileNameTemplate(podcast: PodcastNote) {
     return this.filenameTemplate
       .replace(/{{Title}}/g, podcast.title)
+      .replace(/{{PodcastName}}/g, podcast.podcastName)
       .replace(/{{Timestamp}}/g, Date.now().toString())
       .replace(/{{Date}}/g, window.moment().format("YYYY-MM-DD"))
       .replace(/[\\/:"*?<>|]*/g, "");

@@ -42,6 +42,7 @@ So far these podcast services are supported:
 Here you can specify how the metadata for your podcast notes looks like. 
 Use these three placeholders:
 - `{{Title}}`       -> title of your podcast
+- `{{PodcastName}}` -> name of the podcast (Apple, Spotify, PocketCasts, Castro and YouTube)
 - `{{ImageURL}}`    -> image url of your podcast
 - `{{Description}}` -> short podcast description
 - `{{ShowNotes}}`   -> show notes (only for PocketCasts and Castro)
@@ -74,6 +75,7 @@ Specify whether the podcast note will be inserted at your cursor or whether a ne
 You can also use a template for the filename.
 Placeholders:
 - `{{Title}}`       -> title of your podcast
+- `{{PodcastName}}` -> name of the podcast
 - `{{Timestamp}}`   -> timestamp (like zettelkasten id)
 - `{{Date}}`        -> date (format: Day-Month-Year)
 

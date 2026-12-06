@@ -14,6 +14,7 @@ export interface PodcastTextURL {
 
 export interface Podcast {
   title: string;
+  podcastName: string;
   desc: string;
   imageLink: string;
   showNotes: string;
@@ -24,5 +25,6 @@ export interface Podcast {
 
 export interface PodcastNote {
   title: string;
+  podcastName: string;
   content: string;
 }

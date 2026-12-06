@@ -13,11 +13,20 @@ describe("NoteCreator", () => {
   });
 
   describe("applyFileNameTemplate", () => {
-    const podcast = { title: "My Episode", content: "" };
+    const podcast = {
+      title: "My Episode",
+      podcastName: "My Show",
+      content: "",
+    };
 
     it("replaces {{Title}}", () => {
       nc = new NoteCreator(mockApp, "{{Title}} - Notes");
       expect(nc.applyFileNameTemplate(podcast)).toBe("My Episode - Notes");
+    });
+
+    it("replaces {{PodcastName}}", () => {
+      nc = new NoteCreator(mockApp, "{{PodcastName}} - {{Title}}");
+      expect(nc.applyFileNameTemplate(podcast)).toBe("My Show - My Episode");
     });
 
     it("replaces {{Date}}", () => {
@@ -32,7 +41,11 @@ describe("NoteCreator", () => {
 
     it("strips illegal filename characters", () => {
       nc = new NoteCreator(mockApp, "{{Title}}");
-      const illegalPodcast = { title: 'bad/name:with*chars?"<>|', content: "" };
+      const illegalPodcast = {
+        title: 'bad/name:with*chars?"<>|',
+        podcastName: "",
+        content: "",
+      };
       const result = nc.applyFileNameTemplate(illegalPodcast);
       expect(result).not.toMatch(/[/:"*?<>|]/);
     });
@@ -47,7 +60,7 @@ describe("createPodcastNote", () => {
 
     // when
     const fileName = nc.createPodcastNote(
-      { title: "My Episode", content: "# My Episode" },
+      { title: "My Episode", podcastName: "", content: "# My Episode" },
       "Podcasts",
     );
 
@@ -68,7 +81,10 @@ describe("addPodcastAtCursor", () => {
     const nc = new NoteCreator(mockApp, "{{Title}}");
 
     // when
-    nc.addPodcastAtCursor({ title: "t", content: "content" }, editor as any);
+    nc.addPodcastAtCursor(
+      { title: "t", podcastName: "", content: "content" },
+      editor as any,
+    );
 
     // then
     expect(editor.replaceRange).toHaveBeenCalledWith("content", cursor, cursor);
