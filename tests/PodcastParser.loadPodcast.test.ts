@@ -53,8 +53,8 @@ describe("loadPodcast", () => {
     const parser = new PodcastParser(TEMPLATE);
     const root = parseHTML(
       '<meta property="og:title" content="Apple Title">' +
-        '<div class="product-hero-desc__section"><p>Apple Desc</p></div>' +
-        '<source class="we-artwork__source" srcset="https://img/apple.jpg 1x, https://img/apple2.jpg 2x">',
+        '<meta name="apple:description" content="Apple Desc">' +
+        '<meta property="og:image" content="https://img/apple.jpg">',
     );
 
     // when
@@ -89,28 +89,36 @@ describe("loadPodcast", () => {
     expect(podcast.imageLink).toBe("https://img/yt.jpg");
   });
 
-  it("loads the show notes and episode date of a pocket casts page", async () => {
+  it("reads the show notes and episode date of a pocket casts page", async () => {
     // given
-    vi.mocked(request).mockResolvedValue(
-      JSON.stringify({ show_notes: "<p>Notes</p>" }),
-    );
     const parser = new PodcastParser(TEMPLATE);
     const root = parseHTML(
       `<head>${ogTags("property")}</head><body>` +
-        '<div id="episode_date">Jan 1, 2024</div>' +
-        "<script>var EPISODE_UUID = 'abc-123'</script></body>",
+        '<span class="date-text"> December 6 </span>' +
+        '<div class="_showNotesWrapper_re3k1_1 _downloaded_re3k1_105"><p>Notes</p></div>' +
+        "</body>",
     );
 
     // when
     const podcast = await parser.loadPodcast(root, "https://pca.st/episode/1");
 
     // then
-    expect(request).toHaveBeenCalledWith({
-      url: "https://cache.pocketcasts.com/share/episode/show_notes/abc-123",
-    });
     expect(podcast.showNotes).toBe("<p>Notes</p>");
-    expect(podcast.episodeDate).toBe("Jan 1, 2024");
+    expect(podcast.episodeDate).toBe("December 6");
     expect(podcast.title).toBe("Title");
+  });
+
+  it("leaves show notes and episode date empty on a pocket casts page without them", async () => {
+    // given
+    const parser = new PodcastParser(TEMPLATE);
+    const root = parseHTML(ogTags("property"));
+
+    // when
+    const podcast = await parser.loadPodcast(root, "https://pca.st/episode/1");
+
+    // then
+    expect(podcast.showNotes).toBe("");
+    expect(podcast.episodeDate).toBe("");
   });
 
   it("reads the show notes of a castro page", async () => {
@@ -127,6 +135,22 @@ describe("loadPodcast", () => {
     // then
     expect(podcast.showNotes).toBe("<p>Castro Notes</p>");
     expect(podcast.title).toBe("Title");
+  });
+
+  it("reads the episode title of a castro page without the podcast name", async () => {
+    // given
+    const parser = new PodcastParser(TEMPLATE);
+    const root = parseHTML(
+      '<meta property="og:title" content="The Daily: Episode (39m)">' +
+        '<div class="episode-title">Show Notes</div>' +
+        '<div class="title episode-title"> Episode </div>',
+    );
+
+    // when
+    const podcast = await parser.loadPodcast(root, "https://castro.fm/episode/1");
+
+    // then
+    expect(podcast.title).toBe("Episode");
   });
 
   it("changes an http image link to https", async () => {

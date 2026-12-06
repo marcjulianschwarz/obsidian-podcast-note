@@ -20,11 +20,6 @@ export class PodcastParser {
     }
   }
 
-  async loadEpisodeUUID(url: string) {
-    let response = await request({ url });
-    return response;
-  }
-
   sanitizeString(str: string) {
     return str.replace(/[\-|\{|\}|:|,|\[|\]|\||\>|\<|\#|\"|\']/g, " ");
   }
@@ -96,11 +91,10 @@ export class PodcastParser {
     if (url.includes(HOSTS.apple)) {
       podcast.title = this.metaOG(root, "property", "title");
       podcast.desc =
-        root.querySelector(".product-hero-desc__section")?.querySelector("p")
-          ?.innerHTML || "";
-
-      let artwork = root.querySelector(".we-artwork__source");
-      podcast.imageLink = artwork?.getAttribute("srcset")?.split(" ")[0] || "";
+        root
+          .querySelector("meta[name='apple:description']")
+          ?.getAttribute("content") || "";
+      podcast.imageLink = this.metaOG(root, "property", "image");
     } else if (url.includes(HOSTS.airr)) {
       podcast.title = this.metaOG(root, "property", "title");
       podcast.desc = this.metaOG(root, "name", "description");
@@ -135,30 +129,19 @@ export class PodcastParser {
         root
           .querySelector('[data-testid="podcast-title"]')
           ?.textContent?.trim() || "";
-      let script = root.querySelector("body > script");
-      if (script) {
-        let scriptHtml = script.innerHTML;
-        let regex = /EPISODE_UUID = '(.*)'/gm;
-        let uuid = regex.exec(scriptHtml);
-        if (uuid) {
-          let json_notes = JSON.parse(
-            await this.loadEpisodeUUID(
-              "https://cache.pocketcasts.com/share/episode/show_notes/" +
-                uuid[1],
-            ),
-          )["show_notes"];
-          podcast.showNotes = htmlToMarkdown(json_notes);
-        }
-      }
-
+      // Class names end with a generated suffix
+      podcast.showNotes = htmlToMarkdown(
+        root.querySelector("[class*='_showNotesWrapper_']")?.innerHTML || "",
+      );
       podcast.desc = this.metaOG(root, "property", "description");
-      let episodeDateHTML = root.querySelector("#episode_date");
-      if (episodeDateHTML) {
-        podcast.episodeDate = episodeDateHTML.innerHTML;
-      }
+      podcast.episodeDate =
+        root.querySelector(".date-text")?.textContent?.trim() || "";
       podcast.imageLink = this.metaOG(root, "property", "image");
     } else if (url.includes(HOSTS.castro)) {
-      podcast.title = this.metaOG(root, "property", "title");
+      // og:title also contains the podcast name and the duration
+      podcast.title =
+        root.querySelector(".episode-title.title")?.textContent?.trim() ||
+        this.metaOG(root, "property", "title");
       podcast.podcastName =
         root.querySelector(".episode-podcast-link")?.textContent?.trim() || "";
       podcast.desc = this.metaOG(root, "property", "description");
