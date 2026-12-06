@@ -1,4 +1,4 @@
-import { Editor, Notice, App } from "obsidian";
+import { Editor, Notice, App, TFile, normalizePath } from "obsidian";
 import { PodcastNote } from "./interfaces";
 
 export class NoteCreator {
@@ -24,10 +24,15 @@ export class NoteCreator {
       .replace(/[\\/:"*?<>|]*/g, "");
   }
 
-  createPodcastNote(podcast: PodcastNote, folder: string) {
+  async createPodcastNote(podcast: PodcastNote, folder: string) {
     let fileName = this.applyFileNameTemplate(podcast);
+    let path = normalizePath(folder + "/" + fileName + ".md");
 
-    this.app.vault.create(folder + "/" + fileName + ".md", podcast.content);
-    return fileName;
+    // An existing note is kept, not overwritten
+    let existing = this.app.vault.getAbstractFileByPath(path);
+    if (existing instanceof TFile) {
+      return existing;
+    }
+    return await this.app.vault.create(path, podcast.content);
   }
 }

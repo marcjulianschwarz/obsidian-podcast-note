@@ -1,6 +1,7 @@
 import {
   App,
   MarkdownView,
+  Menu,
   Modal,
   Notice,
   Plugin,
@@ -46,6 +47,19 @@ export default class PodcastNote extends Plugin {
         this.createPodcastNotesFromSelection();
       },
     });
+
+    this.registerEvent(
+      // @ts-ignore: the share menu of the mobile app is not in the public API
+      this.app.workspace.on("receive-text-menu", (menu: Menu, text: string) =>
+        this.addPodcastMenuItem(menu, text),
+      ),
+    );
+
+    this.registerEvent(
+      this.app.workspace.on("url-menu", (menu, url) =>
+        this.addPodcastMenuItem(menu, url),
+      ),
+    );
   }
 
   onunload() {
@@ -94,7 +108,11 @@ export default class PodcastNote extends Plugin {
 
       switch (method) {
         case NoteCreationMethod.NewNote:
-          nc.createPodcastNote(podcastNote, this.settings.folder);
+          try {
+            await nc.createPodcastNote(podcastNote, this.settings.folder);
+          } catch (error) {
+            new Notice("Could not create podcast note: " + error);
+          }
           break;
         case NoteCreationMethod.AddAtCursor:
           let editor = this.getEditor();
@@ -105,6 +123,38 @@ export default class PodcastNote extends Plugin {
           }
           break;
       }
+    }
+  }
+
+  addPodcastMenuItem(menu: Menu, text: string) {
+    let links = new PodcastParser("").getSupportedPodcastURLs(text);
+    if (links.length == 0) {
+      return;
+    }
+    menu.addItem((item) =>
+      item
+        .setTitle("Create podcast note")
+        .setIcon("podcast")
+        .onClick(() => this.createPodcastNoteFromLink(links[0].url)),
+    );
+  }
+
+  async createPodcastNoteFromLink(url: string) {
+    let parser = new PodcastParser(await this.getTemplate());
+
+    new Notice("Loading Podcast Info");
+
+    let podcastNote = await parser.getPodcastNote(url);
+    // An empty title means the page could not be loaded
+    if (!podcastNote.title) {
+      return;
+    }
+    let nc = new NoteCreator(this.app, this.settings.fileName);
+    try {
+      let file = await nc.createPodcastNote(podcastNote, this.settings.folder);
+      await this.app.workspace.getLeaf().openFile(file);
+    } catch (error) {
+      new Notice("Could not create podcast note: " + error);
     }
   }
 
@@ -123,15 +173,18 @@ export default class PodcastNote extends Plugin {
       for (let link of links) {
         if (parser.isPodcastURLSupported(link.url)) {
           let podcastNote = await parser.getPodcastNote(link.url);
-          let filename = nc.createPodcastNote(
-            podcastNote,
-            this.settings.folder,
-          );
-
-          selection = selection.replace(
-            link.markdown,
-            "[[" + filename + link.alias + "]]",
-          );
+          try {
+            let file = await nc.createPodcastNote(
+              podcastNote,
+              this.settings.folder,
+            );
+            selection = selection.replace(
+              link.markdown,
+              "[[" + file.basename + link.alias + "]]",
+            );
+          } catch (error) {
+            new Notice("Could not create podcast note: " + error);
+          }
         }
       }
       editor.replaceSelection(selection);

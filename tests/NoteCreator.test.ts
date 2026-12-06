@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { TFile } from "obsidian";
 import { NoteCreator } from "../src/NoteCreator";
 
 (globalThis as any).window = { moment: () => ({ format: () => "2024-01-15" }) };
@@ -53,23 +54,52 @@ describe("NoteCreator", () => {
 });
 
 describe("createPodcastNote", () => {
-  it("creates the note in the folder and returns the file name", () => {
+  const note = { title: "My Episode", podcastName: "", content: "# My Episode" };
+
+  it("creates the note in the folder and returns the file", async () => {
     // given
-    const create = vi.fn();
-    const nc = new NoteCreator({ vault: { create } } as any, "{{Title}} - Notes");
+    const created = new TFile();
+    const create = vi.fn(async () => created);
+    const vault = { create, getAbstractFileByPath: () => null };
+    const nc = new NoteCreator({ vault } as any, "{{Title}} - Notes");
 
     // when
-    const fileName = nc.createPodcastNote(
-      { title: "My Episode", podcastName: "", content: "# My Episode" },
-      "Podcasts",
-    );
+    const file = await nc.createPodcastNote(note, "Podcasts");
 
     // then
-    expect(fileName).toBe("My Episode - Notes");
+    expect(file).toBe(created);
     expect(create).toHaveBeenCalledWith(
       "Podcasts/My Episode - Notes.md",
       "# My Episode",
     );
+  });
+
+  it("creates the note in the vault root when no folder is set", async () => {
+    // given
+    const create = vi.fn(async () => new TFile());
+    const vault = { create, getAbstractFileByPath: () => null };
+    const nc = new NoteCreator({ vault } as any, "{{Title}}");
+
+    // when
+    await nc.createPodcastNote(note, "");
+
+    // then
+    expect(create).toHaveBeenCalledWith("My Episode.md", "# My Episode");
+  });
+
+  it("returns an existing note without creating it", async () => {
+    // given
+    const existing = new TFile();
+    const create = vi.fn();
+    const vault = { create, getAbstractFileByPath: () => existing };
+    const nc = new NoteCreator({ vault } as any, "{{Title}}");
+
+    // when
+    const file = await nc.createPodcastNote(note, "Podcasts");
+
+    // then
+    expect(file).toBe(existing);
+    expect(create).not.toHaveBeenCalled();
   });
 });
 

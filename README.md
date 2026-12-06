@@ -18,6 +18,10 @@ Of course you can also specify a keyboard shortcut to trigger the prompt.
 This command will only be visible in editor mode. 
 Make sure you have text selected which contains markdown links to podcast episodes. Running the command will create new podcast notes for every url in the selected text. It will also automatically link these notes.
 
+### Create podcast note from the share menu or a link
+On mobile, share a podcast episode from your podcast app to Obsidian and choose "Create podcast note". The note is created and opened, so you can start taking notes right away.
+The same entry is in the context menu of podcast links in your notes.
+
 ### Supported Podcast services
 So far these podcast services are supported:
 - Apple Podcast

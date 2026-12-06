@@ -2,6 +2,8 @@ import { DEFAULT_PODCAST, HOSTS } from "./constants";
 import { Notice, htmlToMarkdown, request } from "obsidian";
 import { Podcast, PodcastNote, PodcastTextURL } from "./interfaces";
 
+const SUPPORTED_HOSTS = new RegExp(Object.values(HOSTS).join("|"));
+
 export class PodcastParser {
   template: string;
 
@@ -184,7 +186,7 @@ export class PodcastParser {
   }
 
   isPodcastURLSupported(url: string) {
-    if (new RegExp(Object.values(HOSTS).join("|")).test(url)) {
+    if (SUPPORTED_HOSTS.test(url)) {
       return true;
     } else {
       new Notice("This podcast service is not supported.");
@@ -214,6 +216,12 @@ export class PodcastParser {
     });
 
     return podcasts;
+  }
+
+  getSupportedPodcastURLs(text: string): PodcastTextURL[] {
+    return this.getPodcastURLsFromSelection(text).filter((link) =>
+      SUPPORTED_HOSTS.test(link.url),
+    );
   }
 
   getPodcastsFromSelection(selection: string): PodcastNote[] {

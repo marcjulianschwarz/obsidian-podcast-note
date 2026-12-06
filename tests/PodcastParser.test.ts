@@ -89,6 +89,23 @@ describe("PodcastParser", () => {
     });
   });
 
+  describe("getSupportedPodcastURLs", () => {
+    it.each([
+      ["https://overcast.fm/+abc", ["https://overcast.fm/+abc"]],
+      ["Listen: https://pca.st/episode/1", ["https://pca.st/episode/1"]],
+      [
+        "https://unknown.com/x https://castro.fm/episode/1",
+        ["https://castro.fm/episode/1"],
+      ],
+      ["https://unknown.com/x", []],
+      ["", []],
+    ])("finds the supported links in %j", (text, expected) => {
+      expect(parser.getSupportedPodcastURLs(text).map((l) => l.url)).toEqual(
+        expected,
+      );
+    });
+  });
+
   describe("getPodcastURLsFromSelection", () => {
     it("extracts markdown links", () => {
       const selection = "[My Episode](https://podcasts.apple.com/episode/1)";

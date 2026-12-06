@@ -14,3 +14,8 @@ export class Modal {}
 export class PluginSettingTab {}
 export class Setting {}
 export class MarkdownView {}
+export class TFile {
+  path = "";
+  basename = "";
+}
+export const normalizePath = (path: string) => path.replace(/^\/+/, "");

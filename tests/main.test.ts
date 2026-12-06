@@ -24,12 +24,18 @@ const makePlugin = (
   editor: ReturnType<typeof makeEditor> | undefined,
   templateFile = "",
 ) => {
+  const openFile = vi.fn();
   const app = {
     workspace: {
       getActiveViewOfType: () => (editor ? { editor } : null),
+      getLeaf: () => ({ openFile }),
     },
     vault: {
-      create: vi.fn(),
+      getAbstractFileByPath: vi.fn(() => null),
+      create: vi.fn(async (path: string) => ({
+        path,
+        basename: path.split("/").pop()!.replace(/\.md$/, ""),
+      })),
       read: vi.fn(async () => templateFile),
     },
     metadataCache: {
@@ -42,7 +48,17 @@ const makePlugin = (
     podcastTemplate: "# {{Title}}",
     folder: "Podcasts",
   };
-  return { plugin, app };
+  return { plugin, app, openFile };
+};
+
+const makeMenu = () => {
+  const item = {
+    setTitle: vi.fn().mockReturnThis(),
+    setIcon: vi.fn().mockReturnThis(),
+    onClick: vi.fn().mockReturnThis(),
+  };
+  const menu = { addItem: vi.fn((cb: (i: typeof item) => void) => cb(item)) };
+  return { menu, item };
 };
 
 beforeEach(() => {
@@ -155,5 +171,81 @@ describe("createPodcastNotesFromSelection", () => {
 
     // then
     expect(app.vault.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("addPodcastMenuItem", () => {
+  it.each([
+    "https://overcast.fm/+abc",
+    "Listen to this episode https://pca.st/episode/1",
+  ])("adds a menu item for %j", (text) => {
+    // given
+    const { plugin } = makePlugin(undefined);
+    const { menu, item } = makeMenu();
+
+    // when
+    plugin.addPodcastMenuItem(menu as any, text);
+
+    // then
+    expect(item.setTitle).toHaveBeenCalledWith("Create podcast note");
+  });
+
+  it.each(["https://unknown.com/x", "no link at all", ""])(
+    "adds no menu item for %j",
+    (text) => {
+      // given
+      const { plugin } = makePlugin(undefined);
+      const { menu } = makeMenu();
+
+      // when
+      plugin.addPodcastMenuItem(menu as any, text);
+
+      // then
+      expect(menu.addItem).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("createPodcastNoteFromLink", () => {
+  it("creates the podcast note and opens it", async () => {
+    // given
+    const { plugin, app, openFile } = makePlugin(undefined);
+
+    // when
+    await plugin.createPodcastNoteFromLink("https://overcast.fm/+abc");
+
+    // then
+    expect(app.vault.create).toHaveBeenCalledWith(
+      "Podcasts/Episode One - Notes.md",
+      "# Episode One",
+    );
+    expect(openFile).toHaveBeenCalledWith(
+      expect.objectContaining({ path: "Podcasts/Episode One - Notes.md" }),
+    );
+  });
+
+  it("creates no note when the page cannot be loaded", async () => {
+    // given
+    vi.mocked(request).mockRejectedValue(new Error("offline"));
+    const { plugin, app, openFile } = makePlugin(undefined);
+
+    // when
+    await plugin.createPodcastNoteFromLink("https://overcast.fm/+abc");
+
+    // then
+    expect(app.vault.create).not.toHaveBeenCalled();
+    expect(openFile).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing when the note cannot be created", async () => {
+    // given
+    const { plugin, app, openFile } = makePlugin(undefined);
+    app.vault.create.mockRejectedValue(new Error("Folder does not exist"));
+
+    // when
+    await plugin.createPodcastNoteFromLink("https://overcast.fm/+abc");
+
+    // then
+    expect(openFile).not.toHaveBeenCalled();
   });
 });
