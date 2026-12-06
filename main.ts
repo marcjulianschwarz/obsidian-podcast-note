@@ -7,10 +7,15 @@ import {
   Plugin,
   PluginSettingTab,
   Setting,
+  TFile,
 } from "obsidian";
 
-import { PodcastNoteSettings } from "./src/interfaces";
-import { DEFAULT_SETTINGS, NoteCreationMethod } from "./src/constants";
+import { OpenNoteLocation, PodcastNoteSettings } from "./src/interfaces";
+import {
+  DEFAULT_SETTINGS,
+  NoteCreationMethod,
+  OPEN_NOTE_LOCATIONS,
+} from "./src/constants";
 import { PodcastParser } from "./src/PodcastParser";
 import { NoteCreator } from "./src/NoteCreator";
 
@@ -68,6 +73,10 @@ export default class PodcastNote extends Plugin {
 
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    // An unknown value from data.json falls back to the default
+    if (!Object.keys(OPEN_NOTE_LOCATIONS).includes(this.settings.openNewNote)) {
+      this.settings.openNewNote = DEFAULT_SETTINGS.openNewNote;
+    }
   }
 
   async saveSettings() {
@@ -109,7 +118,11 @@ export default class PodcastNote extends Plugin {
       switch (method) {
         case NoteCreationMethod.NewNote:
           try {
-            await nc.createPodcastNote(podcastNote, this.settings.folder);
+            let file = await nc.createPodcastNote(
+              podcastNote,
+              this.settings.folder,
+            );
+            await this.openPodcastNote(file);
           } catch (error) {
             new Notice("Could not create podcast note: " + error);
           }
@@ -124,6 +137,15 @@ export default class PodcastNote extends Plugin {
           break;
       }
     }
+  }
+
+  async openPodcastNote(file: TFile) {
+    let location = this.settings.openNewNote;
+    if (location == "none") {
+      return;
+    }
+    let leaf = this.app.workspace.getLeaf(location == "current" ? false : location);
+    await leaf.openFile(file, { active: true });
   }
 
   addPodcastMenuItem(menu: Menu, text: string) {
@@ -152,7 +174,7 @@ export default class PodcastNote extends Plugin {
     let nc = new NoteCreator(this.app, this.settings.fileName);
     try {
       let file = await nc.createPodcastNote(podcastNote, this.settings.folder);
-      await this.app.workspace.getLeaf().openFile(file);
+      await this.openPodcastNote(file);
     } catch (error) {
       new Notice("Could not create podcast note: " + error);
     }
@@ -243,7 +265,7 @@ class PodcastNoteSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Template")
       .setDesc(
-        "Define your own template. Available placeholders are: {{Title}}, {{ImageURL}}, {{Description}}, {{ShowNotes}}, {{EpisodeDate}}, {{PodcastURL}}, {{Date}}, {{Timestamp}}",
+        "Define your own template. Available placeholders are: {{Title}}, {{PodcastName}}, {{ImageURL}}, {{Description}}, {{ShowNotes}}, {{EpisodeDate}}, {{PodcastURL}}, {{Date}}, {{Timestamp}}",
       )
       .addTextArea((textarea) => {
         textarea
@@ -287,13 +309,25 @@ class PodcastNoteSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Filename template")
       .setDesc(
-        'Filename template when "New note" is selected. Available placeholders are {{Title}}, {{Timestamp}}, {{Date}}',
+        'Filename template when "New note" is selected. Available placeholders are {{Title}}, {{PodcastName}}, {{Timestamp}}, {{Date}}',
       )
       .addTextArea((textarea) =>
         textarea.setValue(this.plugin.settings.fileName).onChange(async () => {
           this.plugin.settings.fileName = textarea.getValue();
           await this.plugin.saveSettings();
         }),
+      );
+
+    new Setting(containerEl)
+      .setName("Open new note")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOptions(OPEN_NOTE_LOCATIONS)
+          .setValue(this.plugin.settings.openNewNote)
+          .onChange(async (value) => {
+            this.plugin.settings.openNewNote = value as OpenNoteLocation;
+            await this.plugin.saveSettings();
+          }),
       );
 
     new Setting(containerEl)

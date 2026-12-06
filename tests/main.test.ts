@@ -28,7 +28,7 @@ const makePlugin = (
   const app = {
     workspace: {
       getActiveViewOfType: () => (editor ? { editor } : null),
-      getLeaf: () => ({ openFile }),
+      getLeaf: vi.fn(() => ({ openFile })),
     },
     vault: {
       getAbstractFileByPath: vi.fn(() => null),
@@ -221,6 +221,7 @@ describe("createPodcastNoteFromLink", () => {
     );
     expect(openFile).toHaveBeenCalledWith(
       expect.objectContaining({ path: "Podcasts/Episode One - Notes.md" }),
+      { active: true },
     );
   });
 
@@ -247,5 +248,81 @@ describe("createPodcastNoteFromLink", () => {
 
     // then
     expect(openFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("openPodcastNote", () => {
+  it.each([
+    ["current", false],
+    ["tab", "tab"],
+    ["split", "split"],
+  ] as const)("opens the note for the setting %s", async (location, leafType) => {
+    // given
+    const { plugin, app, openFile } = makePlugin(undefined);
+    plugin.settings.openNewNote = location;
+    const file = { path: "Podcasts/Episode.md" } as any;
+
+    // when
+    await plugin.openPodcastNote(file);
+
+    // then
+    expect(app.workspace.getLeaf).toHaveBeenCalledWith(leafType);
+    expect(openFile).toHaveBeenCalledWith(file, { active: true });
+  });
+
+  it("does not open the note for the setting none", async () => {
+    // given
+    const { plugin, openFile } = makePlugin(undefined);
+    plugin.settings.openNewNote = "none";
+
+    // when
+    await plugin.openPodcastNote({ path: "Podcasts/Episode.md" } as any);
+
+    // then
+    expect(openFile).not.toHaveBeenCalled();
+  });
+
+  it("opens a note created with the modal command", async () => {
+    // given
+    const { plugin, openFile } = makePlugin(makeEditor());
+
+    // when
+    await plugin.newPodcastNote(
+      "https://overcast.fm/+abc",
+      NoteCreationMethod.NewNote,
+    );
+
+    // then
+    expect(openFile).toHaveBeenCalledOnce();
+  });
+});
+
+describe("loadSettings", () => {
+  it.each([
+    ["an unknown value", { openNewNote: "window" }],
+    ["an inherited object key", { openNewNote: "toString" }],
+    ["no value", {}],
+  ])("uses a new tab for %s", async (_case, data) => {
+    // given
+    const { plugin } = makePlugin(undefined);
+    (plugin as any).loadData = async () => data;
+
+    // when
+    await plugin.loadSettings();
+
+    // then
+    expect(plugin.settings.openNewNote).toBe("tab");
+  });
+
+  it("keeps a known value", async () => {
+    // given
+    const { plugin } = makePlugin(undefined);
+    (plugin as any).loadData = async () => ({ openNewNote: "split" });
+
+    // when
+    await plugin.loadSettings();
+
+    // then
+    expect(plugin.settings.openNewNote).toBe("split");
   });
 });

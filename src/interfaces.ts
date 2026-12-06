@@ -1,9 +1,12 @@
+export type OpenNoteLocation = "none" | "current" | "tab" | "split";
+
 export interface PodcastNoteSettings {
   podcastTemplate: string;
   atCursor: boolean;
   fileName: string;
   folder: string;
   templatePath: string;
+  openNewNote: OpenNoteLocation;
 }
 
 export interface PodcastTextURL {

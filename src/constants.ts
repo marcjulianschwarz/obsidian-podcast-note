@@ -1,4 +1,4 @@
-import { PodcastNoteSettings, Podcast } from "./interfaces";
+import { PodcastNoteSettings, Podcast, OpenNoteLocation } from "./interfaces";
 
 export const DEFAULT_SETTINGS: PodcastNoteSettings = {
   podcastTemplate:
@@ -7,6 +7,14 @@ export const DEFAULT_SETTINGS: PodcastNoteSettings = {
   fileName: "{{Title}} - Notes",
   folder: "",
   templatePath: "",
+  openNewNote: "tab",
+};
+
+export const OPEN_NOTE_LOCATIONS: Record<OpenNoteLocation, string> = {
+  none: "Don't open",
+  current: "Current tab",
+  tab: "New tab",
+  split: "Split pane",
 };
 
 export const HOSTS = {
