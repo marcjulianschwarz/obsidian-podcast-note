@@ -64,7 +64,7 @@ export class PodcastParser {
   }
 
   async loadPodcast(root: Document, url: string): Promise<Podcast> {
-    let podcast = DEFAULT_PODCAST;
+    let podcast = { ...DEFAULT_PODCAST };
     podcast.url = url;
     podcast.date = window.moment().format("YYYY-MM-DD");
 

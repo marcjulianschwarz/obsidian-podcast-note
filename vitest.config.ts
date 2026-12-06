@@ -1,6 +1,10 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    // Resolve main.ts before the bundled main.js
+    extensions: [".ts", ".mjs", ".js", ".json"],
+  },
   test: {
     environment: "node",
     alias: {
